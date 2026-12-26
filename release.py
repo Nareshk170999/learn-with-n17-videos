@@ -9,7 +9,8 @@ except (Bad,ValueError,KeyError,TypeError,AttributeError) as e: sys.exit(f"NOT A
 if s["date"]!=day: sys.exit("NOT ACCEPTED: the date inside does not match the file name")
 work.mkdir(exist_ok=True); shutil.copy(Path("daily",day+".json"),work/"script.json"); run=lambda *a: subprocess.run([sys.executable,"make.py","daily_video",str(work),*a]).returncode==0
 if spare or not run("voice"):
-    print("using the spare voice"); subprocess.run([sys.executable,"-m","pip","install","-q","kokoro==0.9.4","soundfile"],check=True)
+    # torch 2.8: a part of kokoro still needs torch.jit.script, which newer versions removed
+    print("using the spare voice"); subprocess.run([sys.executable,"-m","pip","install","-q","--extra-index-url","https://download.pytorch.org/whl/cpu","torch==2.8.0+cpu","kokoro==0.9.4","soundfile"],check=True)
     if not run("voice","open"): sys.exit("no voice worked")
 out=Path("public"); out.mkdir(exist_ok=True); v=out/f"{day}.mp4"
 if not run(str(v)): sys.exit("the video could not be made")
