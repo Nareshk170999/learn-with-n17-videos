@@ -4,7 +4,7 @@ from pathlib import Path
 HERE=Path(__file__).parent; sys.path[:0]=[str(HERE),str(HERE/"lib")]
 import skia
 FONTS=str(HERE/"fonts"); FILES={'H': 'BigShoulders-Bold.ttf', 'T': 'InstrumentSans-Regular.ttf', 'B': 'InstrumentSans-Bold.ttf', 'M': 'DMMono-Regular.ttf'}
-W,H,FPS=1080,1920,30; NAME,VO=sys.argv[1],Path(sys.argv[2]); R=0xFFF2421B
+W,H,FPS=1080,1920,30; NAME,VO=sys.argv[1],Path(sys.argv[2]).resolve(); R=0xFFF2421B
 # background, ink and the softer panel colour, matching each topic's posters
 G,I,P={"news":(0xFFCDBDF2,0xFF1F1440,0xFFB6A2E6),"daily":(0xFFCDBDF2,0xFF1F1440,0xFFB6A2E6),"concurrency":(0xFFA3CBB8,0xFF0E2620,0xFF84B49E),"data":(0xFFA9C8E6,0xFF0E2138,0xFF87AFD6),"dbms":(0xFFE8C86A,0xFF2B2108,0xFFD0AB45)}[NAME.split("_")[0]]
 WORDS=json.loads((VO/"w.json").read_text()) if (VO/"w.json").exists() else []
