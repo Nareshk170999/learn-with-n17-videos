@@ -1,0 +1,101 @@
+"""Makes one video. First the voice, then the picture:
+python make.py <name> <work folder> voice [voice name]
+python make.py <name> <work folder> <out.mp4>
+python make.py <name> <work folder> <stills.png> <second> [second...]
+<name> is the script file: news_2026_12_26, concurrency_video, data_video, dbms_video"""
+import asyncio,importlib
+from concurrent.futures import ProcessPoolExecutor
+from engine import *
+M=importlib.import_module(NAME); T,TITLES,TAGS,SCENE,HEAD=M.T,M.TITLES,M.TAGS,M.SCENE,M.HEAD
+async def speak(i,t,voice):
+    import edge_tts
+    a=b"";w=[]
+    async for m in edge_tts.Communicate(t,voice,boundary="WordBoundary").stream():
+        if m["type"]=="audio": a+=m["data"]
+        elif m["type"]=="WordBoundary": w.append([m["offset"]/1e7,m["duration"]/1e7,m["text"]])
+    assert a and w; (VO/f"{i}.mp3").write_bytes(a); return w
+async def speech(voice):
+    VO.mkdir(exist_ok=True); w=[]
+    for i,t in enumerate(T):
+        for n in range(4): # the free voice service sometimes refuses, so try again a little later
+            try: w.append(await asyncio.wait_for(speak(i,t,voice),60)); break
+            except Exception as e:
+                if n==3: raise SystemExit(f"voice failed: {type(e).__name__}")
+                await asyncio.sleep(5*3**n)
+    (VO/"w.json").write_text(json.dumps(w))
+def open_voice():
+    """Spare voice: the open source Kokoro model, which runs right here and needs no service."""
+    import numpy as np,soundfile
+    from kokoro import KPipeline
+    say=KPipeline(lang_code="a",repo_id="hexgrad/Kokoro-82M"); w=[]; VO.mkdir(exist_ok=True)
+    for i,t in enumerate(T):
+        sound=[];ws=[];off=0;new=True
+        for r in say(t.replace("A.I.","AI"),voice="am_michael"):
+            for k in r.tokens:
+                if k.start_ts is not None and re.search(r"\w",k.text):
+                    if new: ws.append([off+k.start_ts,k.end_ts-k.start_ts,k.text])
+                    else: ws[-1][1]=off+k.end_ts-ws[-1][0]; ws[-1][2]+=k.text
+                    new=False
+                if k.whitespace: new=True
+            a=r.audio.numpy(); sound.append(a); off+=len(a)/24000; new=True
+        assert ws; soundfile.write(VO/f"{i}.wav",np.concatenate(sound),24000); subprocess.run(["ffmpeg","-y","-loglevel","error","-i",str(VO/f"{i}.wav"),str(VO/f"{i}.mp3")],check=True); w.append(ws)
+    (VO/"w.json").write_text(json.dumps(w))
+if sys.argv[3:]==["voice","open"]: open_voice(); sys.exit()
+if sys.argv[3]=="voice": asyncio.run(speech((sys.argv+["en-US-BrianMultilingualNeural"])[4])); sys.exit()
+dur=lambda f: float(subprocess.run(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",str(f)],capture_output=True,text=True).stdout)
+D=[dur(VO/f"{i}.mp3")+.35 for i in range(len(T))]; START=[sum(D[:i]) for i in range(len(D))]; TOTAL=sum(D)
+def captions():
+    """One sentence at a time, cut into even pieces of at most five words."""
+    out=[]
+    for s,(txt,ws) in enumerate(zip(T,WORDS)):
+        pos=0; sent=[[]]
+        for w in ws:
+            i=txt.find(w[2],pos); assert i>=0,(w,txt[pos:]); pos=end=i+len(w[2])
+            while end<len(txt) and txt[end]!=" ": end+=1
+            sent[-1].append((START[s]+w[0],txt[i:end],START[s]+w[0]+w[1]))
+            if txt[end-1] in ".?!" and txt[max(0,end-4):end]!="A.I.": sent.append([])
+        for q in filter(None,sent):
+            n=math.ceil(len(q)/5)
+            for k in range(n): r=q[len(q)*k//n:len(q)*(k+1)//n]; out.append([r[0][0],r[-1][2]+.8," ".join(x[1] for x in r),[x[0] for x in r],[x[1] for x in r]])
+    for a,b in zip(out,out[1:]): a[1]=min(b[0],a[1])
+    return out
+CAP=captions()
+def frame(c,t):
+    s=max(i for i in range(len(D)) if START[i]<=t+1e-6); u=t-START[s]
+    c.clear(G); c.drawRect(skia.Rect.MakeLTRB(0,1330,W,H),paint(I))
+    text(c,64,190,HEAD[0],36,"B"); text(c,1016,190,HEAD[1],36,"T",I,1,"r")
+    n=len(T)-2; w=(952-16*(n-1))/n
+    for i in range(n): x=64+i*(w+16); box(c,x+w/2,232,w,12,6,P); k=min(1,max(0,(t-START[i+1])/D[i+1])); k and c.drawRoundRect(skia.Rect.MakeXYWH(x,226,max(12,w*k),12),6,6,paint(R))
+    lines=TITLES[s]; ft=lambda z: skia.Font(F["H"],z); one=len(lines)==1; size=min(210,952/max(ft(1000).measureText(l) for l in ([" ".join(lines)] if len(" ".join(lines))<16 else lines))*1000); ls=[" ".join(lines)] if len(" ".join(lines))<16 else lines
+    if len(ls)>1: size=min(size,150)
+    k=ease(u,0,.5); [text(c,64,(325 if TAGS[s] else 270)+size*.86+i*size*.9+40*(1-k),l,size,"H",I,k) for i,l in enumerate(ls)]
+    if TAGS[s]: text(c,64,298,TAGS[s],36,"B",R,k)
+    c.save(); SCENE[s](c,u); c.restore()
+    for a,b,_,ts,ws in CAP:
+        if a<=t<b:
+            z=66; rows=[[]]; f=skia.Font(F["B"],z); sp=f.measureText(" ")
+            fixw=[w.replace("A.I.","AI") for w in ws]
+            for w,q in zip(fixw,ts):
+                if rows[-1] and sum(f.measureText(v)+sp for v,_ in rows[-1])+f.measureText(w)>940: rows.append([])
+                rows[-1].append((w,q))
+            for i,r in enumerate(rows):
+                x=540-(sum(f.measureText(v)+sp for v,_ in r)-sp)/2
+                for v,q in r: x+=text(c,x,1480+i*84,v,z,"B",G,1 if t>=q else .38)+sp
+    c.drawRect(skia.Rect.MakeXYWH(64,1690,952,2),paint(G,.5)); text(c,64,1750,"@learn_with_n17",36,"T",G); text(c,1016,1750,"in/nareshk17",36,"T",G,1,"r")
+def part(a):
+    i,f0,f1,out=a; p=subprocess.Popen(["ffmpeg","-y","-loglevel","error","-f","rawvideo","-pix_fmt","bgra","-s",f"{W}x{H}","-r",str(FPS),"-i","-","-c:v","libx264","-preset","fast","-crf","19","-threads","2","-pix_fmt","yuv420p",out],stdin=subprocess.PIPE)
+    s=skia.Surface(W,H)
+    for n in range(f0,f1): frame(s.getCanvas(),n/FPS); p.stdin.write(s.toarray(colorType=skia.kBGRA_8888_ColorType).tobytes())
+    p.stdin.close(); assert p.wait()==0; return out
+if __name__=="__main__":
+    out=sys.argv[3]
+    if len(sys.argv)>4:
+        n=len(sys.argv)-4; sheet=skia.Surface(270*n,480)
+        for i,t in enumerate(sys.argv[4:]):
+            s=skia.Surface(W,H); frame(s.getCanvas(),float(t)); sheet.getCanvas().drawImageRect(s.makeImageSnapshot(),skia.Rect.MakeXYWH(270*i,0,270,480),skia.SamplingOptions(skia.FilterMode.kLinear,skia.MipmapMode.kLinear))
+        sheet.makeImageSnapshot().save(out,skia.kPNG); sys.exit()
+    N=round(TOTAL*FPS); K=min(6,os.cpu_count() or 2); tmp=[str(VO/f"p{i}.mp4") for i in range(K)]
+    with ProcessPoolExecutor(K) as e: list(e.map(part,[(i,N*i//K,N*(i+1)//K,tmp[i]) for i in range(K)]))
+    (VO/"l.txt").write_text("".join(f"file '{Path(p).as_posix()}'\n" for p in tmp))
+    au=sum([["-i",str(VO/f"{i}.mp3")] for i in range(len(T))],[]); fl="".join(f"[{i+1}:a]aresample=48000,apad,atrim=0:{D[i]:.4f},asetpts=PTS-STARTPTS[a{i}];" for i in range(len(T)))+"".join(f"[a{i}]" for i in range(len(T)))+f"concat=n={len(T)}:v=0:a=1,loudnorm=I=-15:TP=-1.5[a]"
+    subprocess.run(["ffmpeg","-y","-loglevel","error","-f","concat","-safe","0","-i",str(VO/"l.txt"),*au,"-filter_complex",fl,"-map","0:v","-map","[a]","-c:v","copy","-c:a","aac","-ar","48000","-b:a","160k","-shortest","-movflags","+faststart",out],check=True); print(out,round(TOTAL,1),"s")
