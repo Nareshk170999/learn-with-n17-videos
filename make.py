@@ -98,6 +98,15 @@ def frame(c,t):
     c.save(); c.translate(540,555); c.scale(.87,.87); c.translate(-540,-560); SCENE[s](c,u); c.restore()   # above the captions, which must stay clear of the apps' own text
     said(c,t); text(c,540,1560,"@learn_with_n17",36,"T",G,.8,"m")
     if s and u<.22: k=ease(u,0,.22); c.drawRect(skia.Rect.MakeLTRB(W*k,0,W,1230),paint(R))   # a quick wipe between the parts
+def remotion(out):
+    """The picture, drawn by remotion/index.jsx. Returns False if that did not work, so the drawings above are used instead."""
+    app=HERE/"remotion"
+    if PERSON or not hasattr(M,"PARTS") or not (app/"node_modules").is_dir(): return False
+    rows=lambda p: next((p[k] for k in("steps","lines","bars","rows","points") if k in p),[p])
+    (VO/"props.json").write_text(json.dumps({"script":M.X,"heads":HEAD,"titles":[[" ".join(l)] if len(" ".join(l))<16 else l for l in TITLES],"captions":CAP,"cues":[[M.at(i+1,p,r) for r in rows(p)] for i,p in enumerate(M.PARTS)],"starts":START,"lengths":D,"frames":round(TOTAL*FPS)}),encoding="utf8")
+    try: ok=subprocess.run(["node",str(app/"node_modules/@remotion/cli/remotion-cli.js"),"render","index.jsx","Daily",str(Path(out).resolve()),f"--props={VO/'props.json'}",f"--public-dir={FONTS}","--muted","--crf=19","--concurrency="+str(min(4,os.cpu_count() or 2)),"--log=error"],cwd=app,timeout=900).returncode==0
+    except (OSError,subprocess.TimeoutExpired): ok=False
+    print("drawn by Remotion" if ok else "::warning::Remotion did not work, using the earlier style"); return ok
 def part(a):
     i,f0,f1,out=a; p=subprocess.Popen(["ffmpeg","-y","-loglevel","error","-f","rawvideo","-pix_fmt","bgra","-s",f"{W}x{H}","-r",str(FPS),"-i","-",*(["-ss",f"{f0/FPS:.4f}","-i",str(VO/"bg.mp4"),"-filter_complex","[1:v][0:v]overlay=shortest=1",*M.rate(TOTAL)] if PERSON else ["-crf","19"]),"-c:v","libx264","-preset","fast","-threads","2","-pix_fmt","yuv420p",out],stdin=subprocess.PIPE)
     s=skia.Surface(W,H)
@@ -110,9 +119,11 @@ if __name__=="__main__":
         for i,t in enumerate(sys.argv[4:]):
             s=skia.Surface(W,H); frame(s.getCanvas(),float(t)); sheet.getCanvas().drawImageRect(s.makeImageSnapshot(),skia.Rect.MakeXYWH(270*i,0,270,480),skia.SamplingOptions(skia.FilterMode.kLinear,skia.MipmapMode.kLinear))
         sheet.makeImageSnapshot().save(out,skia.kPNG); sys.exit()
-    if PERSON: M.background(D,M.SCENES,M._d.toordinal(),VO/"bg.mp4")
-    N=round(TOTAL*FPS); K=min(6,os.cpu_count() or 2); tmp=[str(VO/f"p{i}.mp4") for i in range(K)]
-    with ProcessPoolExecutor(K) as e: list(e.map(part,[(i,N*i//K,N*(i+1)//K,tmp[i]) for i in range(K)]))
+    N=round(TOTAL*FPS); K=min(6,os.cpu_count() or 2); tmp=[str(VO/"r.mp4")]
+    if not remotion(tmp[0]):
+      if PERSON: M.background(D,M.SCENES,M._d.toordinal(),VO/"bg.mp4")
+      tmp=[str(VO/f"p{i}.mp4") for i in range(K)]
+      with ProcessPoolExecutor(K) as e: list(e.map(part,[(i,N*i//K,N*(i+1)//K,tmp[i]) for i in range(K)]))
     (VO/"l.txt").write_text("".join(f"file '{Path(p).as_posix()}'\n" for p in tmp))
     au=sum([["-i",str(VO/f"{i}.mp3")] for i in range(len(T))],[]); fl="".join(f"[{i+1}:a]aresample=48000,apad,atrim=0:{D[i]:.4f},asetpts=PTS-STARTPTS[a{i}];" for i in range(len(T)))+"".join(f"[a{i}]" for i in range(len(T)))+f"concat=n={len(T)}:v=0:a=1,loudnorm=I=-15:TP=-1.5[a]"
     subprocess.run(["ffmpeg","-y","-loglevel","error","-f","concat","-safe","0","-i",str(VO/"l.txt"),*au,"-filter_complex",fl,"-map","0:v","-map","[a]","-c:v","copy","-c:a","aac","-ar","48000","-b:a","160k","-shortest","-movflags","+faststart",out],check=True); print(out,round(TOTAL,1),"s")

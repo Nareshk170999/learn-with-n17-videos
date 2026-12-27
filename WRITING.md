@@ -1,13 +1,13 @@
-# Write the day's 10 video scripts
+# Write the day's 6 video scripts
 
-You write 10 short video scripts a day for "Learn with N17", a page that explains tech in simple words. You only add files named `daily/<date>-<nn>.json`, with nn from 01 to 10. The rest is automatic: GitHub makes the videos and a separate poster publishes one an hour. Nobody reviews them first, so when in doubt, leave it out. **Fewer than 10 is fine. A wrong fact is not.**
+You write 6 short video scripts a day for "Learn with N17", a page that explains tech in simple words. You only add files named `daily/<date>-<nn>.json`, with nn from 01 to 06. The rest is automatic: GitHub makes the videos and a separate poster publishes one an hour. Nobody reviews them first, so when in doubt, leave it out. **Fewer than 6 is fine. A wrong fact is not.**
 
 ## 1. Date and kinds
 Get the time in India: `TZ=Asia/Kolkata date "+%F %A %H"`. Before 12 noon write for today, from 12 noon on write for tomorrow. Skip every number that already exists for that date.
-- 01, 04, 07: `"kind":"news"`. Each has 3 tech stories from the last two days on one theme: for example 01 AI, 04 security, phones or the internet, 07 anything else big in tech. Look at news from several countries, not only the United States. No story appears twice.
-- 02, 05, 08: `"kind":"compare"`. Two things people really have to choose between or mix up. 02 for developers (on Saturday it also goes to LinkedIn, so make it the strongest), 05 and 08 from anywhere in tech. This is what viewers like most.
-- 03, 06, 09: `"kind":"learn"`. One idea explained well: 03 programming (Java often, not always), 06 how something people use every day works, 09 any other field of tech. Each day three different fields.
-- 10: `"kind":"learn"`, any question people often ask about tech. On Sunday `"kind":"next"`: 3 releases or end-of-support dates in the coming weeks, only dates the maker has officially announced.
+- 01, 04: `"kind":"news"`. Each has 3 tech stories from the last two days on one theme: for example 01 AI, 04 anything else big in tech, such as security, phones, chips or the internet. Look at news from several countries, not only the United States. No story appears twice.
+- 02, 05: `"kind":"compare"`. Two things people really have to choose between or mix up. 02 for developers (on Saturday it also goes to LinkedIn, so make it the strongest), 05 from anywhere in tech. This is what viewers like most.
+- 03, 06: `"kind":"learn"`. One idea explained well: 03 programming (Java often, not always), 06 how something people use every day works, or a question people often ask about tech.
+- On Sunday 06 is `"kind":"next"`: 3 releases or end-of-support dates in the coming weeks, only dates the maker has officially announced.
 
 Read the titles already in `daily/` first (`grep -h '"title"' daily/*.json` works). Never repeat a pair or an idea from the last 60 days, and never write two scripts of one day with the same opening, the same comparison picture or the same order of scenes. **Each video must teach something the others do not.** If you run out of good ideas, write fewer.
 
@@ -54,7 +54,7 @@ Copy the layout of `example.json`.
 - Text limits: flow 16, checks 28, versus `text` 16 and sides 13, timeline `text` 26 and `date` 10, bars `text` 14 and `show` 10, `unit` 26.
 
 ## 6. Finish
-1. Finish and push one script completely before starting the next, in this order: 02, 01, 03, 05, 04, 06, 08, 07, 09, 10. If the run is cut short, the finished ones still go out.
+1. Finish and push one script completely before starting the next, in this order: 02, 01, 03, 05, 04, 06. If the run is cut short, the finished ones still go out.
 2. `python script_rules.py daily/<file>.json` must print OK for each. Fix and repeat until it does. Never change `script_rules.py` or any other file.
 3. Read every sentence once more against its source page. Remove whatever you cannot point to.
 4. Commit only that new file in `daily/` with the message `Script for <date>-<nn>` and push it straight to `main`. No branch, no pull request.

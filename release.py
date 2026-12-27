@@ -1,5 +1,5 @@
 """Makes the videos of today and later from daily/<date>-<nn>.json, up to 10 a day:
-python release.py list                          the videos that are not online yet
+python release.py list [again]                  the videos that are not online yet, or all of them
 python release.py <date>-<nn> <work folder> [open]   makes one video
 python release.py collect                       puts new and already published videos together, with one list per day"""
 import json,re,shutil,subprocess,sys,urllib.error,urllib.request
@@ -21,7 +21,8 @@ def online(name,save=None):
     except urllib.error.HTTPError as e:
         if e.code==404: return False
         raise
-if sys.argv[1]=="list": print(json.dumps([n for v in days().values() for n in v if not online(n)])); sys.exit()
+AGAIN=sys.argv[2:]==["again"]   # makes everything from today on once more, also what is online
+if sys.argv[1]=="list": print(json.dumps([n for v in days().values() for n in v if AGAIN or not online(n)])); sys.exit()
 if sys.argv[1]=="collect":
     total=0
     for d,names in days().items():

@@ -72,7 +72,8 @@ def bars(c,t,s,p):
         label(c,64,y,r["text"],56,560,"B",I,z,"l"); label(c,1016,y,r["show"],72,340,"H",R if big else I,z,"r")
         box(c,540,y+80,952,72,20,P,z); k>0 and c.drawRoundRect(skia.Rect.MakeXYWH(64,y+44,952*w/900,72),20,20,paint(R if big else I))
 def versus(c,t,s,p):
-    for x,n in((300,p["left"]),(780,p["right"])): k=pop(t,.4+.2*(x>500)); k>0 and (c.save(),c.translate(x,630),c.scale(k,k),box(c,0,0,440,120,24,I),len(ICONS)>1 and icon(c,ICONS[x>500],-155,0,.42,G,I),label(c,50 if len(ICONS)>1 else 0,0,n,60,270 if len(ICONS)>1 else 390,"B",G),c.restore())
+    V=X["kind"]=="compare" and len(ICONS)>1   # in other kinds the pictures are not the two sides
+    for x,n in((300,p["left"]),(780,p["right"])): k=pop(t,.4+.2*(x>500)); k>0 and (c.save(),c.translate(x,630),c.scale(k,k),box(c,0,0,440,120,24,I),V and icon(c,ICONS[x>500],-155,0,.42,G,I),label(c,50 if V else 0,0,n,60,270 if V else 390,"B",G),c.restore())
     n=len(p["rows"]); g=560/n
     for i,r in enumerate(p["rows"]):
         a=at(s,p,r); k=ease(t,a-.2,.5); y=740+g*i+g/2; now=t>=a and (i==n-1 or t<at(s,p,p["rows"][i+1]))
