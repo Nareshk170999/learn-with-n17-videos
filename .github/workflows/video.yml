@@ -1,18 +1,31 @@
-name: Daily video
+name: Daily videos
 on:
   push:
     branches: [main]
     paths: ["daily/*.json"]
   workflow_dispatch:
     inputs:
-      date: {description: "Date of the script (YYYY-MM-DD), empty for today in India", required: false}
       spare_voice: {description: "Test the spare voice", type: boolean, default: false}
 permissions: {contents: read}
 concurrency: {group: video, cancel-in-progress: false}
 jobs:
+  list:
+    runs-on: ubuntu-24.04
+    outputs: {names: "${{ steps.names.outputs.names }}"}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - id: names
+        run: NAMES="$(python3 release.py list)"; echo "$NAMES"; echo "names=$NAMES" >> "$GITHUB_OUTPUT"
   make:
+    needs: list
+    if: needs.list.outputs.names != '[]'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    strategy:
+      fail-fast: false # one bad script must not stop the other videos
+      max-parallel: 5
+      matrix: {name: "${{ fromJSON(needs.list.outputs.names) }}"}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
@@ -20,16 +33,22 @@ jobs:
         with: {python-version: "3.12"}
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libegl1 libgl1 && pip install -q -r requirements.txt
       - name: Make the video
-        env: {DAY: "${{ inputs.date }}", SPARE: "${{ inputs.spare_voice }}"}
-        run: |
-          DAY="${DAY:-$(TZ=Asia/Kolkata date +%F)}"
-          if [ "$SPARE" = "true" ]; then python release.py "$DAY" work open; else python release.py "$DAY" work; fi
-      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
-        with: {path: public}
+        env: {NAME: "${{ matrix.name }}", SPARE: "${{ inputs.spare_voice }}"}
+        run: if [ "$SPARE" = "true" ]; then python release.py "$NAME" work open; else python release.py "$NAME" work; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: {name: "video-${{ matrix.name }}", path: "public/${{ matrix.name }}.mp4", retention-days: 1, if-no-files-found: error}
   publish:
     needs: make
+    if: always() && needs.make.result != 'skipped' && needs.make.result != 'cancelled'
     runs-on: ubuntu-24.04
-    permissions: {pages: write, id-token: write}
+    permissions: {contents: read, pages: write, id-token: write}
     environment: {name: github-pages}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: {pattern: "video-*", path: public, merge-multiple: true}
+      - run: python3 release.py collect
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with: {path: public}
       - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
