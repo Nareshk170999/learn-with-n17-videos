@@ -10,7 +10,7 @@ M=importlib.import_module(NAME); T,TITLES,TAGS,SCENE,HEAD=M.T,M.TITLES,M.TAGS,M.
 async def speak(i,t,voice):
     import edge_tts
     a=b"";w=[]
-    async for m in edge_tts.Communicate(t,voice,rate="+15%",boundary="WordBoundary").stream():
+    async for m in edge_tts.Communicate(t,voice,rate="-4%",boundary="WordBoundary").stream():
         if m["type"]=="audio": a+=m["data"]
         elif m["type"]=="WordBoundary": w.append([m["offset"]/1e7,m["duration"]/1e7,m["text"]])
     assert a and w; (VO/f"{i}.mp3").write_bytes(a); return w
@@ -30,7 +30,7 @@ def open_voice():
     say=KPipeline(lang_code="a",repo_id="hexgrad/Kokoro-82M"); w=[]; VO.mkdir(exist_ok=True)
     for i,t in enumerate(T):
         sound=[];ws=[];off=0;new=True
-        for r in say(t.replace("A.I.","AI"),voice="am_michael",speed=1.15):
+        for r in say(t.replace("A.I.","AI"),voice="am_michael",speed=.95):
             for k in r.tokens:
                 if k.start_ts is not None and re.search(r"\w",k.text):
                     if new: ws.append([off+k.start_ts,k.end_ts-k.start_ts,k.text])
@@ -43,7 +43,7 @@ def open_voice():
 if sys.argv[3:]==["voice","open"]: open_voice(); sys.exit()
 if sys.argv[3]=="voice": asyncio.run(speech((sys.argv+["en-US-BrianMultilingualNeural"])[4])); sys.exit()
 dur=lambda f: float(subprocess.run(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",str(f)],capture_output=True,text=True).stdout)
-D=[min(dur(VO/f"{i}.mp3"),w[-1][0]+w[-1][1]+.1)+(.15 if i<len(T)-1 else .5) for i,w in enumerate(WORDS)]; START=[sum(D[:i]) for i in range(len(D))]; TOTAL=sum(D)
+D=[min(dur(VO/f"{i}.mp3"),w[-1][0]+w[-1][1]+.1)+(.3 if i<len(T)-1 else .5) for i,w in enumerate(WORDS)]; START=[sum(D[:i]) for i in range(len(D))]; TOTAL=sum(D)
 def captions():
     """One sentence at a time, cut into even pieces of at most three words."""
     out=[]
