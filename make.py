@@ -41,7 +41,7 @@ def open_voice():
         assert ws; soundfile.write(VO/f"{i}.wav",np.concatenate(sound),24000); subprocess.run(["ffmpeg","-y","-loglevel","error","-i",str(VO/f"{i}.wav"),str(VO/f"{i}.mp3")],check=True); w.append(ws)
     (VO/"w.json").write_text(json.dumps(w))
 if sys.argv[3:]==["voice","open"]: open_voice(); sys.exit()
-if sys.argv[3]=="voice": asyncio.run(speech((sys.argv+["en-US-BrianMultilingualNeural"])[4])); sys.exit()
+if sys.argv[3]=="voice": asyncio.run(speech((sys.argv+["en-US-AndrewNeural"])[4])); sys.exit()
 dur=lambda f: float(subprocess.run(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",str(f)],capture_output=True,text=True).stdout)
 D=[min(dur(VO/f"{i}.mp3"),w[-1][0]+w[-1][1]+.1)+(.3 if i<len(T)-1 else .5) for i,w in enumerate(WORDS)]; START=[sum(D[:i]) for i in range(len(D))]; TOTAL=sum(D)
 def captions():
